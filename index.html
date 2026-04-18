@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PerfLab — Application Optimization Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #080b10;
+    --surface: #0d1117;
+    --surface2: #141b24;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #a8ff3e;
+    --text: #e8edf5;
+    --muted: #6b7a8d;
+    --border: rgba(0,229,255,0.12);
+  }
+
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Lora', serif;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  .cursor {
+    width: 12px; height: 12px;
+    background: var(--accent);
+    border-radius: 50%;
+    position: fixed; top:0; left:0;
+    pointer-events: none;
+    z-index: 9999;
+    transition: transform 0.1s ease;
+    mix-blend-mode: difference;
+  }
+  .cursor-ring {
+    width: 36px; height: 36px;
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+    position: fixed; top:0; left:0;
+    pointer-events: none;
+    z-index: 9998;
+    transition: transform 0.25s ease, width 0.2s, height 0.2s;
+    opacity: 0.5;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9990;
+    opacity: 0.4;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 48px;
+    background: rgba(8,11,16,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 1.1rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .nav-logo span { color: var(--text); }
+  .nav-links { display: flex; gap: 32px; }
+  .nav-links a {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-decoration: none;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--accent); }
+  .nav-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    padding: 5px 12px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    border-radius: 2px;
+    letter-spacing: 0.08em;
+  }
+
+  /* HERO */
+  .hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 120px 48px 80px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero-glow {
+    position: absolute; top: -200px; left: -200px;
+    width: 700px; height: 700px;
+    background: radial-gradient(circle, rgba(0,229,255,0.08) 0%, transparent 70%);
+    pointer-events: none;
+    animation: drift 8s ease-in-out infinite alternate;
+  }
+  .hero-glow2 {
+    position: absolute; bottom: -100px; right: -100px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(255,107,53,0.07) 0%, transparent 70%);
+    pointer-events: none;
+    animation: drift2 10s ease-in-out infinite alternate;
+  }
+  @keyframes drift { 0%{transform:translate(0,0)} 100%{transform:translate(60px,40px)} }
+  @keyframes drift2 { 0%{transform:translate(0,0)} 100%{transform:translate(-40px,-60px)} }
+
+  .hero-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 28px;
+    opacity: 0;
+    animation: fadeUp 0.7s 0.2s forwards;
+  }
+  .hero-eyebrow::before { content: '// '; opacity: 0.5; }
+
+  .hero-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(3.2rem, 8vw, 7.5rem);
+    line-height: 0.92;
+    letter-spacing: -0.03em;
+    margin-bottom: 32px;
+    opacity: 0;
+    animation: fadeUp 0.8s 0.35s forwards;
+  }
+  .hero-title .line1 { display: block; color: var(--text); }
+  .hero-title .line2 { display: block; color: var(--accent); }
+  .hero-title .line3 {
+    display: block;
+    -webkit-text-stroke: 1px rgba(232,237,245,0.3);
+    color: transparent;
+  }
+
+  .hero-desc {
+    max-width: 520px;
+    font-size: 1.05rem;
+    line-height: 1.75;
+    color: var(--muted);
+    margin-bottom: 48px;
+    opacity: 0;
+    animation: fadeUp 0.8s 0.5s forwards;
+  }
+
+  .hero-meta {
+    display: flex; align-items: center; gap: 32px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    opacity: 0;
+    animation: fadeUp 0.8s 0.65s forwards;
+  }
+  .hero-meta .dot {
+    width: 6px; height: 6px;
+    background: var(--accent3);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+
+  .scroll-hint {
+    position: absolute; bottom: 32px; right: 48px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    writing-mode: vertical-rl;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .scroll-hint::before {
+    content: '';
+    width: 1px; height: 60px;
+    background: linear-gradient(to bottom, var(--accent), transparent);
+    animation: scrollLine 2s ease-in-out infinite;
+  }
+  @keyframes scrollLine { 0%{height:0;opacity:0} 50%{height:60px;opacity:1} 100%{height:60px;opacity:0} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+
+  /* SECTION */
+  section { position: relative; z-index: 1; }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+    max-width: 80px;
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    letter-spacing: -0.02em;
+    margin-bottom: 16px;
+  }
+
+  /* STATS */
+  .stats-bar {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 32px 48px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+  }
+  .stat-item {
+    padding: 16px 32px;
+    border-right: 1px solid var(--border);
+    text-align: center;
+  }
+  .stat-item:last-child { border-right: none; }
+  .stat-num {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 2.2rem;
+    color: var(--accent);
+    display: block;
+  }
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* CARDS */
+  .techniques { padding: 100px 48px; background: var(--bg); }
+  .cards-grid {
+    margin-top: 56px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    background: var(--border);
+    border: 1px solid var(--border);
+  }
+  .card {
+    background: var(--surface);
+    padding: 40px 36px;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.3s, transform 0.3s;
+    cursor: none;
+  }
+  .card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--card-accent, var(--accent));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.4s cubic-bezier(0.4,0,0.2,1);
+  }
+  .card:hover::before { transform: scaleX(1); }
+  .card:hover { background: var(--surface2); }
+  .card-number {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    margin-bottom: 24px;
+    display: block;
+  }
+  .card-icon { font-size: 2rem; margin-bottom: 20px; display: block; }
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.2rem;
+    margin-bottom: 14px;
+    color: var(--text);
+  }
+  .card-body { font-size: 0.9rem; line-height: 1.75; color: var(--muted); }
+  .card-tag {
+    display: inline-block;
+    margin-top: 20px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    padding: 4px 10px;
+    border: 1px solid var(--card-accent, var(--accent));
+    color: var(--card-accent, var(--accent));
+    letter-spacing: 0.08em;
+    border-radius: 2px;
+    opacity: 0.7;
+  }
+
+  /* DEEP DIVE */
+  .deep-dive {
+    padding: 100px 48px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .deep-grid {
+    margin-top: 60px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    align-items: start;
+  }
+  .deep-item { margin-bottom: 48px; }
+  .deep-item:last-child { margin-bottom: 0; }
+  .deep-heading {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.15rem;
+    color: var(--text);
+    margin-bottom: 12px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .deep-heading .badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    padding: 2px 8px;
+    background: rgba(168,255,62,0.1);
+    color: var(--accent3);
+    border: 1px solid rgba(168,255,62,0.25);
+    border-radius: 2px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .deep-body { font-size: 0.9rem; line-height: 1.8; color: var(--muted); }
+
+  .code-block {
+    background: #0a0f15;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 28px 32px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    line-height: 1.9;
+    position: relative;
+    overflow: hidden;
+  }
+  .code-block::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 32px;
+    background: rgba(255,255,255,0.02);
+    border-bottom: 1px solid var(--border);
+  }
+  .code-dots { position: absolute; top: 10px; left: 16px; display: flex; gap: 6px; }
+  .code-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.4; }
+  .code-dots span:nth-child(1) { background: #ff5f57; opacity: 1; }
+  .code-dots span:nth-child(2) { background: #febc2e; opacity: 1; }
+  .code-dots span:nth-child(3) { background: #28c840; opacity: 1; }
+  .code-content { margin-top: 20px; }
+  .kw { color: var(--accent); }
+  .fn { color: var(--accent3); }
+  .str { color: #ff9f7f; }
+  .cm { color: var(--muted); font-style: italic; }
+  .num { color: #c792ea; }
+
+  /* CHECKLIST */
+  .checklist {
+    padding: 80px 48px;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+  }
+  .check-grid {
+    margin-top: 48px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+  .check-item {
+    display: flex; align-items: flex-start; gap: 16px;
+    padding: 20px 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .check-item:hover { border-color: rgba(0,229,255,0.3); background: var(--surface2); }
+  .check-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 2px; }
+  .check-text strong {
+    display: block;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--text);
+  }
+  .check-text span { font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+
+  /* TOOLS */
+  .tools-section {
+    padding: 100px 48px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .tools-row { margin-top: 48px; display: flex; flex-wrap: wrap; gap: 12px; }
+  .tool-pill {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 20px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    border-radius: 4px;
+    transition: border-color 0.2s, transform 0.2s;
+    cursor: none;
+  }
+  .tool-pill:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .tool-pill .t-icon { font-size: 1.1rem; }
+  .tool-pill .t-name { font-family: 'DM Mono', monospace; font-size: 0.78rem; color: var(--text); letter-spacing: 0.05em; }
+  .tool-pill .t-cat { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+
+  /* QUOTE */
+  .quote-section {
+    padding: 80px 48px;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .quote-section::before {
+    content: '"';
+    position: absolute; top: -60px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 30rem;
+    font-family: 'Syne', sans-serif;
+    color: rgba(0,229,255,0.03);
+    pointer-events: none;
+    line-height: 1;
+  }
+  .quote-text {
+    font-family: 'Lora', serif;
+    font-style: italic;
+    font-size: clamp(1.4rem, 3vw, 2.2rem);
+    line-height: 1.5;
+    max-width: 780px;
+    margin: 0 auto 24px;
+    color: var(--text);
+    position: relative;
+  }
+  .quote-author {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .quote-author span { color: var(--accent); }
+
+  /* FOOTER */
+  footer {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .footer-left { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1rem; color: var(--accent); letter-spacing: 0.05em; }
+  .footer-left p { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--muted); font-weight: 400; letter-spacing: 0.1em; margin-top: 6px; }
+  .footer-tags { display: flex; gap: 10px; flex-wrap: wrap; }
+  .f-tag { font-family: 'DM Mono', monospace; font-size: 0.65rem; padding: 6px 14px; border: 1px solid var(--border); color: var(--muted); border-radius: 2px; letter-spacing: 0.08em; }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    nav { padding: 16px 24px; }
+    .nav-links { display: none; }
+    .hero { padding: 100px 24px 64px; }
+    .stats-bar { grid-template-columns: repeat(2,1fr); padding: 24px; }
+    .stat-item { border-right: none; border-bottom: 1px solid var(--border); }
+    .techniques, .deep-dive, .checklist, .tools-section, .quote-section { padding: 64px 24px; }
+    .cards-grid { grid-template-columns: 1fr; }
+    .deep-grid { grid-template-columns: 1fr; gap: 40px; }
+    .check-grid { grid-template-columns: 1fr; }
+    footer { flex-direction: column; gap: 24px; text-align: center; padding: 32px 24px; }
+    .footer-tags { justify-content: center; }
+    .scroll-hint { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">Perf<span>Lab</span></div>
+  <div class="nav-links">
+    <a href="#techniques">Techniques</a>
+    <a href="#tools">Tools</a>
+    <a href="#checklist">Checklist</a>
+    <a href="#deep">Deep Dive</a>
+  </div>
+  <div class="nav-tag">v2.0 · 2025</div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-glow"></div>
+  <div class="hero-glow2"></div>
+  <div class="hero-eyebrow">Application Optimization Techniques</div>
+  <h1 class="hero-title">
+    <span class="line1">FASTER.</span>
+    <span class="line2">LEANER.</span>
+    <span class="line3">SMARTER.</span>
+  </h1>
+  <p class="hero-desc">
+    A definitive engineering guide to making your applications perform at their absolute peak — from rendering pipelines to database queries, every millisecond matters.
+  </p>
+  <div class="hero-meta">
+    <span class="dot"></span>
+    <span>18 April 2025</span>
+    <span>·</span>
+    <span>12 min read</span>
+    <span>·</span>
+    <span>Performance Engineering</span>
+  </div>
+  <div class="scroll-hint">Scroll</div>
+</div>
+
+<!-- STATS -->
+<div class="stats-bar">
+  <div class="stat-item">
+    <span class="stat-num">53%</span>
+    <span class="stat-label">Users leave if &gt;3s load</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">100ms</span>
+    <span class="stat-label">Threshold for fluid UI</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">1s</span>
+    <span class="stat-label">= 7% conversion drop</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">40%</span>
+    <span class="stat-label">Avg gain from caching</span>
+  </div>
+</div>
+
+<!-- TECHNIQUES -->
+<section class="techniques" id="techniques">
+  <div class="section-label">Core Techniques</div>
+  <h2 class="section-title">The Pillars of Performance</h2>
+  <p style="color:var(--muted);font-size:0.95rem;max-width:560px;line-height:1.8;">
+    These six optimization categories cover the full spectrum of application performance. Master each one to build blazing-fast experiences.
+  </p>
+  <div class="cards-grid">
+    <div class="card" style="--card-accent:#00e5ff;">
+      <span class="card-number">01 ——</span>
+      <span class="card-icon">⚡</span>
+      <div class="card-title">Lazy Loading &amp; Code Splitting</div>
+      <p class="card-body">Load only what's needed, when it's needed. Split your bundle into chunks and defer non-critical resources until user interaction demands them.</p>
+      <span class="card-tag">FRONTEND</span>
+    </div>
+    <div class="card" style="--card-accent:#a8ff3e;">
+      <span class="card-number">02 ——</span>
+      <span class="card-icon">🗄️</span>
+      <div class="card-title">Caching Strategies</div>
+      <p class="card-body">Multi-layer caching across browser, CDN, application, and database tiers. Serve from memory, never recompute what you can store.</p>
+      <span class="card-tag">FULL STACK</span>
+    </div>
+    <div class="card" style="--card-accent:#ff6b35;">
+      <span class="card-number">03 ——</span>
+      <span class="card-icon">🛢️</span>
+      <div class="card-title">Database Query Optimization</div>
+      <p class="card-body">Indexes, query planning, N+1 elimination, and connection pooling. Your data layer is often the biggest bottleneck — fix it first.</p>
+      <span class="card-tag">BACKEND</span>
+    </div>
+    <div class="card" style="--card-accent:#c792ea;">
+      <span class="card-number">04 ——</span>
+      <span class="card-icon">🖼️</span>
+      <div class="card-title">Asset Optimization</div>
+      <p class="card-body">Compress images with WebP/AVIF, minify JS/CSS, serve via CDN. Every byte saved is latency removed from the critical path.</p>
+      <span class="card-tag">ASSETS</span>
+    </div>
+    <div class="card" style="--card-accent:#00e5ff;">
+      <span class="card-number">05 ——</span>
+      <span class="card-icon">🔄</span>
+      <div class="card-title">Concurrency &amp; Async Design</div>
+      <p class="card-body">Non-blocking I/O, worker threads, async/await patterns, and queue systems. Never let your app wait when it could be doing useful work.</p>
+      <span class="card-tag">RUNTIME</span>
+    </div>
+    <div class="card" style="--card-accent:#a8ff3e;">
+      <span class="card-number">06 ——</span>
+      <span class="card-icon">📊</span>
+      <div class="card-title">Rendering Performance</div>
+      <p class="card-body">Virtual DOM, memoization, virtualized lists, and avoiding layout thrashing. Keep your frames smooth and your repaints minimal.</p>
+      <span class="card-tag">UI LAYER</span>
+    </div>
+  </div>
+</section>
+
+<!-- DEEP DIVE -->
+<section class="deep-dive" id="deep">
+  <div class="section-label">Deep Dive</div>
+  <h2 class="section-title">Implementation Patterns</h2>
+  <div class="deep-grid">
+    <div>
+      <div class="deep-item">
+        <div class="deep-heading">
+          Memoization &amp; Pure Functions
+          <span class="badge">High Impact</span>
+        </div>
+        <p class="deep-body">Cache expensive computation results. React.memo, useMemo, useCallback — prevent unnecessary re-renders. In Python, @functools.lru_cache wraps any pure function for automatic result caching.</p>
+      </div>
+      <div class="deep-item">
+        <div class="deep-heading">Connection Pooling</div>
+        <p class="deep-body">Never open a fresh DB connection per request. Use pgBouncer for PostgreSQL, HikariCP for Java, or built-in pooling in your ORM. Keep connections warm and reuse them aggressively.</p>
+      </div>
+      <div class="deep-item">
+        <div class="deep-heading">
+          Critical Rendering Path
+          <span class="badge" style="background:rgba(0,229,255,0.08);color:var(--accent);border-color:rgba(0,229,255,0.3);">Frontend</span>
+        </div>
+        <p class="deep-body">Inline critical CSS above the fold. Defer non-critical scripts. Use resource hints: preload, prefetch, preconnect. Eliminate render-blocking resources from the &lt;head&gt; entirely.</p>
+      </div>
+    </div>
+    <div>
+      <div class="code-block">
+        <div class="code-dots"><span></span><span></span><span></span></div>
+        <div class="code-content">
+<span class="cm">// ── React: Smart memoization ──</span><br>
+<span class="kw">const</span> <span class="fn">ExpensiveList</span> = React.<span class="fn">memo</span>(({ items }) => {<br>
+&nbsp;&nbsp;<span class="kw">const</span> sorted = <span class="fn">useMemo</span>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;() => items.<span class="fn">sort</span>((a, b) => b.score - a.score),<br>
+&nbsp;&nbsp;&nbsp;&nbsp;[items]<br>
+&nbsp;&nbsp;);<br>
+&nbsp;&nbsp;<span class="kw">return</span> &lt;<span class="fn">VirtualList</span> data={sorted} /&gt;;<br>
+});<br>
+<br>
+<span class="cm">// ── DB: Indexed query pattern ──</span><br>
+<span class="cm">-- Add composite index</span><br>
+<span class="kw">CREATE INDEX</span> idx_user_date<br>
+&nbsp;&nbsp;<span class="kw">ON</span> orders(user_id, created_at <span class="kw">DESC</span>);<br>
+<br>
+<span class="cm">-- Query uses index scan, not seq</span><br>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> orders<br>
+&nbsp;&nbsp;<span class="kw">WHERE</span> user_id = <span class="num">42</span><br>
+&nbsp;&nbsp;<span class="kw">AND</span> created_at &gt; <span class="str">'2025-01-01'</span><br>
+&nbsp;&nbsp;<span class="kw">LIMIT</span> <span class="num">20</span>;<br>
+<br>
+<span class="cm">// ── Cache-aside pattern ──</span><br>
+<span class="kw">async function</span> <span class="fn">getUser</span>(id) {<br>
+&nbsp;&nbsp;<span class="kw">const</span> cached = <span class="kw">await</span> redis.<span class="fn">get</span>(<span class="str">`u:${id}`</span>);<br>
+&nbsp;&nbsp;<span class="kw">if</span> (cached) <span class="kw">return</span> <span class="fn">JSON.parse</span>(cached);<br>
+&nbsp;&nbsp;<span class="kw">const</span> user = <span class="kw">await</span> db.<span class="fn">findUser</span>(id);<br>
+&nbsp;&nbsp;<span class="kw">await</span> redis.<span class="fn">setex</span>(<span class="str">`u:${id}`</span>, <span class="num">3600</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="fn">JSON.stringify</span>(user));<br>
+&nbsp;&nbsp;<span class="kw">return</span> user;<br>
+}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CHECKLIST -->
+<section class="checklist" id="checklist">
+  <div class="section-label">Quick Wins Checklist</div>
+  <h2 class="section-title">Ship This Week</h2>
+  <div class="check-grid">
+    <div class="check-item">
+      <span class="check-icon">🔍</span>
+      <div class="check-text">
+        <strong>Profile Before You Optimize</strong>
+        <span>Use Chrome DevTools, Lighthouse, or New Relic to find actual bottlenecks. Never guess.</span>
+      </div>
+    </div>
+    <div class="check-item">
+      <span class="check-icon">📦</span>
+      <div class="check-text">
+        <strong>Analyze Bundle Size</strong>
+        <span>Run webpack-bundle-analyzer or source-map-explorer. Remove unused deps aggressively.</span>
+      </div>
+    </div>
+    <div class="check-item">
+      <span class="check-icon">🖼️</span>
+      <div class="check-text">
+        <strong>Serve Modern Image Formats</strong>
+        <span>Convert to WebP or AVIF. Use &lt;picture&gt; with srcset for responsive delivery.</span>
+      </div>
+    </div>
+    <div class="check-item">
+      <span class="check-icon">⚙️</span>
+      <div class="check-text">
+        <strong>Enable HTTP/2 &amp; Compression</strong>
+        <span>Gzip or Brotli on all text assets. HTTP/2 multiplexes requests over a single connection.</span>
+      </div>
+    </div>
+    <div class="check-item">
+      <span class="check-icon">💾</span>
+      <div class="check-text">
+        <strong>Add Redis Caching Layer</strong>
+        <span>Identify your top 10 slowest API endpoints. Cache their responses with a short TTL.</span>
+      </div>
+    </div>
+    <div class="check-item">
+      <span class="check-icon">🔗</span>
+      <div class="check-text">
+        <strong>Audit N+1 Query Problems</strong>
+        <span>Enable query logging and look for repeated patterns. Use JOIN or eager loading.</span>
+      </div>
+    </div>
+    <div class="check-item">
+      <span class="check-icon">📡</span>
+      <div class="check-text">
+        <strong>Preconnect to Critical Origins</strong>
+        <span>Add &lt;link rel="preconnect"&gt; for fonts, analytics, and API domains you always hit.</span>
+      </div>
+    </div>
+    <div class="check-item">
+      <span class="check-icon">🧵</span>
+      <div class="check-text">
+        <strong>Offload to Web Workers</strong>
+        <span>Move heavy computation off the main thread. Parsing, sorting, encryption — all candidates.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TOOLS -->
+<section class="tools-section" id="tools">
+  <div class="section-label">Tooling</div>
+  <h2 class="section-title">The Profiler's Arsenal</h2>
+  <div class="tools-row">
+    <div class="tool-pill"><span class="t-icon">🔦</span><div><div class="t-name">Lighthouse</div><div class="t-cat">Auditing</div></div></div>
+    <div class="tool-pill"><span class="t-icon">🧵</span><div><div class="t-name">Chrome DevTools</div><div class="t-cat">Profiling</div></div></div>
+    <div class="tool-pill"><span class="t-icon">📦</span><div><div class="t-name">Webpack Analyzer</div><div class="t-cat">Bundle</div></div></div>
+    <div class="tool-pill"><span class="t-icon">🚀</span><div><div class="t-name">k6</div><div class="t-cat">Load Testing</div></div></div>
+    <div class="tool-pill"><span class="t-icon">🔴</span><div><div class="t-name">Redis</div><div class="t-cat">Caching</div></div></div>
+    <div class="tool-pill"><span class="t-icon">🐘</span><div><div class="t-name">pgBouncer</div><div class="t-cat">DB Pooling</div></div></div>
+    <div class="tool-pill"><span class="t-icon">📊</span><div><div class="t-name">Datadog</div><div class="t-cat">Monitoring</div></div></div>
+    <div class="tool-pill"><span class="t-icon">⚡</span><div><div class="t-name">Vite</div><div class="t-cat">Build Tool</div></div></div>
+    <div class="tool-pill"><span class="t-icon">🌐</span><div><div class="t-name">Cloudflare CDN</div><div class="t-cat">Edge Cache</div></div></div>
+    <div class="tool-pill"><span class="t-icon">🔎</span><div><div class="t-name">New Relic</div><div class="t-cat">APM</div></div></div>
+    <div class="tool-pill"><span class="t-icon">📉</span><div><div class="t-name">WebPageTest</div><div class="t-cat">Waterfall</div></div></div>
+    <div class="tool-pill"><span class="t-icon">🧠</span><div><div class="t-name">Sentry Perf</div><div class="t-cat">Tracing</div></div></div>
+  </div>
+</section>
+
+<!-- QUOTE -->
+<section class="quote-section">
+  <p class="quote-text">
+    "Premature optimization is the root of all evil — but deliberate, measured optimization is the mark of a craftsman."
+  </p>
+  <div class="quote-author">— <span>Donald Knuth</span>, adapted for modern engineering</div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-left">
+    PERF<span style="color:var(--text)">LAB</span>
+    <p>© 2025 · Performance Engineering Blog</p>
+  </div>
+  <div class="footer-tags">
+    <span class="f-tag">#optimization</span>
+    <span class="f-tag">#performance</span>
+    <span class="f-tag">#webdev</span>
+    <span class="f-tag">#backend</span>
+    <span class="f-tag">#caching</span>
+  </div>
+</footer>
+
+<script>
+  // Custom cursor
+  const cursor = document.getElementById('cursor');
+  const ring = document.getElementById('cursorRing');
+  let mx = 0, my = 0, rx = 0, ry = 0;
+
+  document.addEventListener('mousemove', e => {
+    mx = e.clientX; my = e.clientY;
+    cursor.style.transform = `translate(${mx - 6}px, ${my - 6}px)`;
+  });
+
+  function animateRing() {
+    rx += (mx - rx) * 0.12;
+    ry += (my - ry) * 0.12;
+    ring.style.transform = `translate(${rx - 18}px, ${ry - 18}px)`;
+    requestAnimationFrame(animateRing);
+  }
+  animateRing();
+
+  document.querySelectorAll('.card, .tool-pill, .check-item').forEach(el => {
+    el.addEventListener('mouseenter', () => { ring.style.width = '60px'; ring.style.height = '60px'; });
+    el.addEventListener('mouseleave', () => { ring.style.width = '36px'; ring.style.height = '36px'; });
+  });
+
+  // Scroll reveal
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.style.opacity = '1';
+        e.target.style.transform = 'translateY(0)';
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.card, .check-item, .tool-pill, .deep-item, .stat-item').forEach((el, i) => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(24px)';
+    el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+    observer.observe(el);
+  });
+
+  document.querySelectorAll('.card').forEach((el, i) => { el.style.transitionDelay = `${i * 0.08}s`; });
+  document.querySelectorAll('.check-item').forEach((el, i) => { el.style.transitionDelay = `${i * 0.06}s`; });
+  document.querySelectorAll('.tool-pill').forEach((el, i) => { el.style.transitionDelay = `${i * 0.04}s`; });
+
+  // Smooth scroll for nav links
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      const target = document.querySelector(a.getAttribute('href'));
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+</script>
+</body>
+</html>
